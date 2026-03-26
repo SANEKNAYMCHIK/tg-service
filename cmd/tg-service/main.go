@@ -1,30 +1,18 @@
 package main
 
 import (
-	"context"
 	"fmt"
+	"log"
 
-	"github.com/gotd/td/telegram"
-	"github.com/gotd/td/telegram/auth/qrlogin"
+	"github.com/SANEKNAYMCHIK/tg-service/internal/usecase"
 )
 
 func main() {
-	client := telegram.NewClient(telegram.TestAppID, telegram.TestAppHash, telegram.Options{})
-	if err := client.Run(context.Background(), func(ctx context.Context) error {
-		api := client.API()
-
-		qr := qrlogin.NewQR(api, telegram.TestAppID, telegram.TestAppHash, qrlogin.Options{})
-		tgAuth, err := qr.Auth(ctx, nil, func(ctx context.Context, token qrlogin.Token) error {
-			fmt.Printf("QR URL: %s\n", token.URL())
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("some error with Authorization: %w", err)
-		}
-		fmt.Printf("Authorized: %s\n\n", tgAuth.User)
-		api.AuthLogOut(ctx)
-		return nil
-	}); err != nil {
-		panic(err)
+	storage := usecase.NewStorage()
+	session, qr, err := storage.CreateSession()
+	if err != nil {
+		log.Fatal(err)
 	}
+	fmt.Printf("session: %v\n", session)
+	fmt.Printf("qr: %s\n", qr)
 }
