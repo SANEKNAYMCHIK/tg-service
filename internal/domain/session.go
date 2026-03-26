@@ -8,7 +8,7 @@ import (
 )
 
 type Session struct {
-	ID     int
+	ID     string
 	Client *telegram.Client
 	Api    *tg.Client
 	Ctx    context.Context

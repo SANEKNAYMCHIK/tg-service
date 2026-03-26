@@ -3,6 +3,7 @@ package storagemap
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"sync"
 
 	"github.com/SANEKNAYMCHIK/tg-service/internal/domain"
@@ -11,14 +12,14 @@ import (
 )
 
 type Storage struct {
-	mu       sync.Mutex // or RWMutex
-	sessions map[int]*domain.Session
+	mu       sync.Mutex
+	sessions map[string]*domain.Session
 	lastID   int
 }
 
 func NewStorage() *Storage {
 	return &Storage{
-		sessions: make(map[int]*domain.Session),
+		sessions: make(map[string]*domain.Session),
 		lastID:   0,
 	}
 }
@@ -29,22 +30,22 @@ func (st *Storage) Add(se *domain.Session) {
 	st.sessions[se.ID] = se
 }
 
-func (st *Storage) Delete(id int) {
+func (st *Storage) Delete(id string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	delete(st.sessions, id)
 }
 
-func (st *Storage) Get(id int) (*domain.Session, bool) {
+func (st *Storage) Get(id string) (*domain.Session, bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	val, ok := st.sessions[id]
 	return val, ok
 }
 
-func (st *Storage) generateID() int {
+func (st *Storage) generateID() string {
 	st.lastID++
-	return st.lastID
+	return strconv.Itoa(st.lastID)
 }
 
 func (st *Storage) CreateSession() (*domain.Session, string, error) {
@@ -67,7 +68,7 @@ func (st *Storage) CreateSession() (*domain.Session, string, error) {
 			qr := qrlogin.NewQR(api, telegram.TestAppID, telegram.TestAppHash, qrlogin.Options{})
 			tgAuth, err := qr.Auth(ctx, nil, func(ctx context.Context, token qrlogin.Token) error {
 				qrChan <- token.URL()
-				fmt.Printf("QR URL: %s\n", token.URL())
+				fmt.Printf("session: %s; QR URL: %s\n", session.ID, token.URL())
 				return nil
 			})
 			if err != nil {
@@ -86,7 +87,7 @@ func (st *Storage) CreateSession() (*domain.Session, string, error) {
 	return session, qrCode, nil
 }
 
-func (st *Storage) DeleteSession(id int) {
+func (st *Storage) DeleteSession(id string) {
 	val, ok := st.Get(id)
 	if !ok {
 		return
