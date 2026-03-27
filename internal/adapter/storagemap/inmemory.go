@@ -134,7 +134,7 @@ func (st *Storage) CreateSession() (*domain.Session, string, error) {
 				return err
 			}
 			<-ctx.Done()
-			// api.AuthLogOut(ctx)
+			api.AuthLogOut(ctx)
 			return nil
 		}); err != nil {
 			fmt.Printf("session error: %w\n", err)
@@ -150,5 +150,6 @@ func (st *Storage) DeleteSession(id string) {
 		return
 	}
 	val.Cancel()
+	close(val.Updates)
 	st.Delete(id)
 }
