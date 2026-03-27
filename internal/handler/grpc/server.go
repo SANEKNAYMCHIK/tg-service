@@ -3,9 +3,12 @@ package grpc
 import (
 	"context"
 	"fmt"
+	"math/rand"
+	"strings"
 
 	"github.com/SANEKNAYMCHIK/tg-service/internal/proto"
 	"github.com/SANEKNAYMCHIK/tg-service/internal/usecase"
+	"github.com/gotd/td/tg"
 )
 
 type Server struct {
@@ -50,11 +53,35 @@ func (s *Server) SendMessage(
 		return nil, fmt.Errorf("session not found")
 	}
 
-	// SendMessage logic
-	_ = session
+	api := session.Api
+	username := strings.TrimPrefix(req.Peer, "@")
+	resolved, err := api.ContactsResolveUsername(
+		ctx, &tg.ContactsResolveUsernameRequest{
+			Username: username,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(resolved.Users) == 0 {
+		return nil, fmt.Errorf("user not found")
+	}
+	user := resolved.Users[0].(*tg.User)
+
+	msg, err := api.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{
+		Peer: &tg.InputPeerUser{
+			UserID:     user.ID,
+			AccessHash: user.AccessHash,
+		},
+		Message:  req.Text,
+		RandomID: rand.Int63(),
+	})
+	if err != nil {
+		return nil, err
+	}
 
 	return &proto.SendMessageResponse{
-		MessageId: 0,
+		MessageId: int64(msg.(*tg.UpdateShortSentMessage).ID),
 	}, nil
 }
 
@@ -62,5 +89,26 @@ func (s *Server) SubscribeMessages(
 	req *proto.SubscribeMessagesRequest,
 	stream proto.TelegramService_SubscribeMessagesServer,
 ) error {
-	return nil
+	session, ok := s.storage.Get(req.SessionId)
+	if !ok {
+		return fmt.Errorf("session not found")
+	}
+
+	for {
+		select {
+		case msg := <-session.Updates:
+			err := stream.Send(&proto.MessageUpdate{
+				MessageId: msg.ID,
+				From:      msg.Sender,
+				Text:      msg.Text,
+				Timestamp: msg.Timestamp,
+			})
+			if err != nil {
+				return err
+			}
+
+		case <-stream.Context().Done():
+			return nil
+		}
+	}
 }

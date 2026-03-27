@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"os"
 
 	"github.com/SANEKNAYMCHIK/tg-service/internal/adapter/storagemap"
 	"github.com/SANEKNAYMCHIK/tg-service/internal/handler/grpc"
@@ -14,7 +15,11 @@ import (
 )
 
 func main() {
-	lis, err := net.Listen("tcp", ":50051")
+	serverPort := os.Getenv("GRPC_PORT")
+	if serverPort == "" {
+		serverPort = ":50051"
+	}
+	lis, err := net.Listen("tcp", serverPort)
 	if err != nil {
 		log.Fatal(err)
 	}
